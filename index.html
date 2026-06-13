@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="AgroGestión">
+<meta name="theme-color" content="#3B6D11">
+<title>AgroGestión</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{
+  --green-50:#EAF3DE;--green-100:#C0DD97;--green-400:#639922;--green-600:#3B6D11;--green-800:#27500A;
+  --blue-50:#E6F1FB;--blue-600:#185FA5;--blue-800:#0C447C;
+  --amber-50:#FAEEDA;--amber-600:#854F0B;--amber-800:#633806;
+  --teal-50:#E1F5EE;--teal-800:#085041;
+  --coral-50:#FAECE7;--coral-800:#712B13;
+  --purple-50:#EEEDFE;--purple-800:#3C3489;
+  --gray-50:#F1EFE8;--gray-800:#444441;
+  --bg:#fff;--bg2:#F7F6F2;--bg3:#EFEDE8;
+  --text:#1a1a18;--text2:#5a5955;--text3:#8a8880;
+  --border:rgba(0,0,0,0.1);--border2:rgba(0,0,0,0.2);
+  --radius:12px;--radius-lg:16px;
+  --tab-h:64px;--header-h:56px;
+}
+@media(prefers-color-scheme:dark){
+  :root{--bg:#1c1c1a;--bg2:#252522;--bg3:#2e2e2b;--text:#e8e6df;--text2:#a09e97;--text3:#6a6860;--border:rgba(255,255,255,0.1);--border2:rgba(255,255,255,0.2);}
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg2);color:var(--text);font-size:15px;min-height:100vh;max-width:430px;margin:0 auto;position:relative;overscroll-behavior:none;}
+
+/* HEADER */
+.header{position:fixed;top:0;left:50%;transform:translateX(-50%);width:100%;max-width:430px;height:var(--header-h);background:var(--bg);border-bottom:0.5px solid var(--border);display:flex;align-items:center;padding:0 16px;z-index:50;gap:10px;}
+.header-title{font-size:16px;font-weight:600;flex:1;}
+.header-back{font-size:22px;cursor:pointer;color:var(--green-600);padding:4px 8px 4px 0;display:none;}
+.header-back.visible{display:block;}
+.sync-dot{width:8px;height:8px;border-radius:50%;background:#639922;flex-shrink:0;}
+.sync-dot.offline{background:#E24B4A;}
+.sync-dot.syncing{background:#BA7517;animation:pulse 1s infinite;}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+.header-btn{background:none;border:none;font-size:22px;cursor:pointer;color:var(--green-600);padding:4px;}
+
+/* BOTTOM TABS */
+.bottom-tabs{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:430px;height:var(--tab-h);background:var(--bg);border-top:0.5px solid var(--border);display:flex;z-index:50;padding-bottom:env(safe-area-inset-bottom);}
+.tab-item{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer;font-size:10px;color:var(--text3);transition:color .15s;padding-top:6px;}
+.tab-item.active{color:var(--green-600);}
+.tab-icon{font-size:22px;line-height:1;}
+
+/* CONTENT */
+.content{padding-top:calc(var(--header-h) + 12px);padding-bottom:calc(var(--tab-h) + 12px);min-height:100vh;}
+.page{display:none;padding:0 14px;}
+.page.active{display:block;}
+
+/* CARDS */
+.card{background:var(--bg);border-radius:var(--radius-lg);border:0.5px solid var(--border);padding:14px 16px;margin-bottom:12px;}
+.card-title{font-size:11px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.07em;margin-bottom:12px;}
+
+/* STAT CARDS */
+.stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;}
+.stat-card{background:var(--bg);border-radius:var(--radius);border:0.5px solid var(--border);padding:14px;}
+.stat-label{font-size:11px;color:var(--text3);margin-bottom:4px;}
+.stat-value{font-size:24px;font-weight:600;line-height:1.1;}
+.stat-sub{font-size:11px;color:var(--text3);margin-top:3px;}
+
+/* BADGES */
+.badge{display:inline-flex;align-items:center;font-size:11px;font-weight:500;padding:3px 9px;border-radius:20px;white-space:nowrap;}
+.badge-soja{background:var(--green-50);color:var(--green-800);}
+.badge-maiz{background:var(--amber-50);color:var(--amber-800);}
+.badge-trigo{background:var(--blue-50);color:var(--blue-800);}
+.badge-girasol{background:var(--amber-50);color:var(--amber-800);}
+.badge-pendiente{background:var(--amber-50);color:var(--amber-800);}
+.badge-ejecutada{background:var(--green-50);color:var(--green-800);}
+.badge-pulverizacion{background:var(--blue-50);color:var(--blue-800);}
+.badge-siembra{background:var(--teal-50);color:var(--teal-800);}
+.badge-cosecha{background:var(--coral-50);color:var(--coral-800);}
+.badge-fertilizacion{background:var(--purple-50);color:var(--purple-800);}
+.badge-labranza{background:var(--gray-50);color:var(--gray-800);}
+.badge-otra{background:var(--gray-50);color:var(--gray-800);}
+
+/* LOTE CARDS */
+.lote-card{background:var(--bg);border-radius:var(--radius-lg);border:0.5px solid var(--border);padding:14px 16px;margin-bottom:10px;cursor:pointer;active:background:var(--bg2);}
+.lote-card:active{background:var(--bg2);}
+.lote-card-top{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:8px;}
+.lote-name{font-size:15px;font-weight:600;}
+.lote-campo{font-size:12px;color:var(--text3);margin-top:2px;}
+.lote-meta{display:flex;gap:12px;font-size:12px;color:var(--text2);}
+
+/* ORDEN ROWS */
+.orden-row{background:var(--bg);border-radius:var(--radius);border:0.5px solid var(--border);padding:13px 14px;margin-bottom:8px;cursor:pointer;display:flex;align-items:center;gap:12px;}
+.orden-row:active{background:var(--bg2);}
+.orden-icon{font-size:26px;width:40px;text-align:center;flex-shrink:0;}
+.orden-info{flex:1;min-width:0;}
+.orden-title{font-size:14px;font-weight:500;margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.orden-meta{font-size:12px;color:var(--text3);}
+.orden-right{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;}
+
+/* FORM */
+.form-group{margin-bottom:14px;}
+.form-label{display:block;font-size:12px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px;}
+.form-input{width:100%;padding:11px 13px;border-radius:var(--radius);border:0.5px solid var(--border2);background:var(--bg);color:var(--text);font-size:15px;outline:none;-webkit-appearance:none;}
+.form-input:focus{border-color:var(--green-400);box-shadow:0 0 0 3px var(--green-50);}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.form-textarea{resize:none;}
+
+/* LABOR GRID */
+.labor-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:4px;}
+.labor-btn{display:flex;flex-direction:column;align-items:center;gap:5px;padding:12px 6px;border-radius:var(--radius);border:0.5px solid var(--border);background:var(--bg);cursor:pointer;font-size:11px;color:var(--text2);text-align:center;transition:all .12s;}
+.labor-btn.selected{border-color:var(--green-600);background:var(--green-50);color:var(--green-800);font-weight:500;}
+.labor-btn:active{background:var(--bg2);}
+.labor-icon{font-size:22px;}
+
+/* BOTTOM SHEET */
+.sheet-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.4);z-index:100;align-items:flex-end;justify-content:center;}
+.sheet-overlay.open{display:flex;}
+.sheet{background:var(--bg);border-radius:20px 20px 0 0;width:100%;max-width:430px;max-height:92vh;overflow-y:auto;padding:0 0 env(safe-area-inset-bottom);}
+.sheet-handle{width:36px;height:4px;background:var(--border2);border-radius:2px;margin:12px auto 0;}
+.sheet-header{display:flex;align-items:center;justify-content:space-between;padding:16px 18px 12px;}
+.sheet-title{font-size:16px;font-weight:600;}
+.sheet-close{background:none;border:none;font-size:22px;cursor:pointer;color:var(--text3);}
+.sheet-body{padding:0 18px 16px;}
+.sheet-footer{padding:12px 18px 16px;border-top:0.5px solid var(--border);display:flex;gap:10px;}
+
+/* BUTTONS */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:12px 18px;border-radius:var(--radius);border:0.5px solid var(--border2);background:transparent;color:var(--text);font-size:14px;font-weight:500;cursor:pointer;transition:background .12s;width:auto;}
+.btn:active{background:var(--bg2);}
+.btn-primary{background:var(--green-600);color:#fff;border-color:var(--green-600);}
+.btn-primary:active{background:var(--green-800);}
+.btn-block{width:100%;justify-content:center;}
+.btn-fab{position:fixed;bottom:calc(var(--tab-h) + 16px);right:16px;width:54px;height:54px;border-radius:50%;background:var(--green-600);color:#fff;border:none;font-size:26px;cursor:pointer;display:flex;align-items:center;justify-content:center;z-index:40;box-shadow:0 2px 8px rgba(0,0,0,0.2);}
+.btn-fab:active{background:var(--green-800);}
+
+/* INSUMO ROWS */
+.insumo-item{background:var(--bg2);border-radius:var(--radius);padding:10px 12px;margin-bottom:8px;}
+.insumo-row-fields{display:grid;grid-template-columns:1fr 80px;gap:8px;margin-top:8px;}
+.insumo-header{display:flex;align-items:center;justify-content:space-between;}
+.remove-btn{background:none;border:none;font-size:18px;color:var(--text3);cursor:pointer;padding:2px;}
+
+/* MISC */
+.divider{height:0.5px;background:var(--border);margin:14px 0;}
+.empty-state{text-align:center;padding:48px 20px;color:var(--text3);}
+.empty-icon{font-size:44px;margin-bottom:12px;}
+.empty-text{font-size:14px;}
+.loading{text-align:center;padding:40px;color:var(--text3);font-size:14px;}
+.section-title{font-size:11px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.07em;padding:14px 0 8px;}
+.toast{position:fixed;bottom:calc(var(--tab-h) + 12px);left:50%;transform:translateX(-50%);background:var(--text);color:var(--bg);border-radius:20px;padding:10px 18px;font-size:13px;z-index:200;display:none;white-space:nowrap;}
+.toast.show{display:block;}
+.field-row{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:0.5px solid var(--border);}
+.field-row:last-child{border-bottom:none;}
+.field-label{font-size:13px;color:var(--text2);}
+.field-value{font-size:13px;font-weight:500;text-align:right;max-width:60%;}
+.tabs-scroll{display:flex;gap:6px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none;}
+.tabs-scroll::-webkit-scrollbar{display:none;}
+.filter-pill{flex-shrink:0;padding:6px 14px;border-radius:20px;border:0.5px solid var(--border2);font-size:13px;cursor:pointer;background:var(--bg);color:var(--text2);transition:all .12s;}
+.filter-pill.active{background:var(--green-600);color:#fff;border-color:var(--green-600);}
+</style>
+
+<!-- CONFIG -->
+<div id="config-screen" style="display:none;min-height:100vh;padding:40px 20px;background:var(--bg2);">
+  <div style="text-align:center;margin-bottom:28px;">
+    <div style="font-size:48px;margin-bottom:8px;">🌾</div>
+    <div style="font-size:20px;font-weight:600;">AgroGestión</div>
+    <div style="font-size:14px;color:var(--text3);margin-top:4px;">Conectá tu base de datos</div>
+  </div>
+  <div style="background:var(--bg);border-radius:var(--radius-lg);padding:20px;">
+    <div class="form-group">
+      <label class="form-label">Supabase URL</label>
+      <input id="cfg-url" class="form-input" placeholder="https://xxxx.supabase.co" autocomplete="off" autocorrect="off" autocapitalize="off">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Anon Key</label>
+      <input id="cfg-key" class="form-input" type="password" placeholder="eyJhbGci...">
+    </div>
+    <div id="cfg-error" style="font-size:13px;color:#A32D2D;margin-bottom:12px;display:none;"></div>
+    <button class="btn btn-primary btn-block" onclick="saveConfig()" style="font-size:15px;padding:14px;">Conectar →</button>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app" style="display:none;">
+  <div class="header">
+    <button class="header-back" id="btn-back" onclick="goBack()">‹</button>
+    <div class="header-title" id="header-title">🌾 AgroGestión</div>
+    <span class="sync-dot" id="sync-dot"></span>
+    <button class="header-btn" onclick="openSheet('nueva-orden')" title="Nueva orden">＋</button>
+  </div>
+
+  <div class="content">
+    <!-- INICIO -->
+    <div class="page active" id="page-inicio">
+      <div class="stats-grid" id="stats-grid">
+        <div class="stat-card"><div class="stat-label">Lotes</div><div class="stat-value" id="stat-lotes">—</div></div>
+        <div class="stat-card"><div class="stat-label">Hectáreas</div><div class="stat-value" id="stat-ha">—</div></div>
+        <div class="stat-card"><div class="stat-label">Pendientes</div><div class="stat-value" id="stat-pend" style="color:var(--amber-600)">—</div></div>
+        <div class="stat-card"><div class="stat-label">Ejecutadas</div><div class="stat-value" id="stat-ej" style="color:var(--green-600)">—</div></div>
+      </div>
+      <div class="section-title">Últimas labores</div>
+      <div id="inicio-ordenes"></div>
+    </div>
+
+    <!-- LOTES -->
+    <div class="page" id="page-lotes">
+      <div class="section-title" style="display:flex;justify-content:space-between;align-items:center">
+        Mis lotes
+        <button class="btn" style="font-size:13px;padding:6px 12px" onclick="openSheet('nuevo-lote')">＋ Agregar</button>
+      </div>
+      <div id="lotes-lista"></div>
+    </div>
+
+    <!-- ÓRDENES -->
+    <div class="page" id="page-ordenes">
+      <div class="tabs-scroll" id="filtros-tabs">
+        <div class="filter-pill active" onclick="filtrarOrdenes('',this)">Todas</div>
+        <div class="filter-pill" onclick="filtrarOrdenes('pulverizacion',this)">Pulverización</div>
+        <div class="filter-pill" onclick="filtrarOrdenes('siembra',this)">Siembra</div>
+        <div class="filter-pill" onclick="filtrarOrdenes('cosecha',this)">Cosecha</div>
+        <div class="filter-pill" onclick="filtrarOrdenes('fertilizacion',this)">Fertilización</div>
+        <div class="filter-pill" onclick="filtrarOrdenes('labranza',this)">Labranza</div>
+      </div>
+      <div id="ordenes-lista"></div>
+    </div>
+
+    <!-- DETALLE ORDEN -->
+    <div class="page" id="page-detalle">
+      <div id="detalle-contenido"></div>
+    </div>
+
+    <!-- COSTOS -->
+    <div class="page" id="page-costos">
+      <div class="section-title">Costo por lote</div>
+      <div id="costos-lista"></div>
+    </div>
+  </div>
+
+  <!-- FAB -->
+  <button class="btn-fab" onclick="openSheet('nueva-orden')" id="fab">＋</button>
+
+  <!-- BOTTOM TABS -->
+  <nav class="bottom-tabs">
+    <div class="tab-item active" onclick="showPage('inicio',this)" id="tab-inicio">
+      <div class="tab-icon">📊</div>
+      <div>Inicio</div>
+    </div>
+    <div class="tab-item" onclick="showPage('lotes',this)" id="tab-lotes">
+      <div class="tab-icon">🗺️</div>
+      <div>Lotes</div>
+    </div>
+    <div class="tab-item" onclick="showPage('ordenes',this)" id="tab-ordenes">
+      <div class="tab-icon">📋</div>
+      <div>Órdenes</div>
+    </div>
+    <div class="tab-item" onclick="showPage('costos',this)" id="tab-costos">
+      <div class="tab-icon">💰</div>
+      <div>Costos</div>
+    </div>
+  </nav>
+</div>
+
+<!-- SHEET: NUEVA ORDEN -->
+<div class="sheet-overlay" id="sheet-nueva-orden">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-header">
+      <div class="sheet-title">Nueva orden de trabajo</div>
+      <button class="sheet-close" onclick="closeSheet('nueva-orden')">✕</button>
+    </div>
+    <div class="sheet-body">
+      <div class="form-group">
+        <label class="form-label">Tipo de labor</label>
+        <div class="labor-grid">
+          <div class="labor-btn selected" onclick="selLabor(this,'pulverizacion')"><span class="labor-icon">💦</span>Pulverización</div>
+          <div class="labor-btn" onclick="selLabor(this,'siembra')"><span class="labor-icon">🌱</span>Siembra</div>
+          <div class="labor-btn" onclick="selLabor(this,'cosecha')"><span class="labor-icon">🌾</span>Cosecha</div>
+          <div class="labor-btn" onclick="selLabor(this,'fertilizacion')"><span class="labor-icon">🧪</span>Fertilización</div>
+          <div class="labor-btn" onclick="selLabor(this,'labranza')"><span class="labor-icon">🚜</span>Labranza</div>
+          <div class="labor-btn" onclick="selLabor(this,'otra')"><span class="labor-icon">⚙️</span>Otra</div>
+        </div>
+        <input type="hidden" id="orden-tipo" value="pulverizacion">
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Lote</label>
+          <select class="form-input" id="orden-lote"></select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Fecha</label>
+          <input type="date" class="form-input" id="orden-fecha">
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Operario</label>
+        <input class="form-input" id="orden-operario" placeholder="Nombre">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Equipo</label>
+        <select class="form-input" id="orden-equipo">
+          <option>Dron agrícola</option>
+          <option>Pulverizadora autoprop.</option>
+          <option>Sembradora</option>
+          <option>Cosechadora</option>
+          <option>Tractor + implemento</option>
+          <option>Aplicadora de fertilizante</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" style="display:flex;justify-content:space-between">
+          Insumos
+          <span style="color:var(--green-600);font-size:12px;cursor:pointer;text-transform:none;font-weight:400" onclick="agregarInsumo()">＋ Agregar</span>
+        </label>
+        <div id="insumos-lista"></div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Observaciones</label>
+        <textarea class="form-input form-textarea" id="orden-obs" rows="2" placeholder="Condiciones, estado del cultivo..."></textarea>
+      </div>
+    </div>
+    <div class="sheet-footer">
+      <button class="btn btn-block" onclick="closeSheet('nueva-orden')" style="flex:1">Cancelar</button>
+      <button class="btn btn-primary btn-block" onclick="guardarOrden()" style="flex:2">Guardar orden</button>
+    </div>
+  </div>
+</div>
+
+<!-- SHEET: NUEVO LOTE -->
+<div class="sheet-overlay" id="sheet-nuevo-lote">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-header">
+      <div class="sheet-title">Nuevo lote</div>
+      <button class="sheet-close" onclick="closeSheet('nuevo-lote')">✕</button>
+    </div>
+    <div class="sheet-body">
+      <div class="form-group"><label class="form-label">Campo</label><input class="form-input" id="lote-campo" placeholder="Ej: La Esperanza" autocorrect="off"></div>
+      <div class="form-group"><label class="form-label">Nombre del lote</label><input class="form-input" id="lote-nombre" placeholder="Ej: Lote 3" autocorrect="off"></div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">Hectáreas</label><input type="number" class="form-input" id="lote-ha" placeholder="0" inputmode="decimal"></div>
+        <div class="form-group"><label class="form-label">Cultivo</label>
+          <select class="form-input" id="lote-cultivo"><option>Soja</option><option>Maíz</option><option>Trigo</option><option>Girasol</option><option>Otro</option></select>
+        </div>
+      </div>
+      <div class="form-group"><label class="form-label">Campaña</label><input class="form-input" id="lote-campana" value="2025/26"></div>
+    </div>
+    <div class="sheet-footer">
+      <button class="btn btn-block" onclick="closeSheet('nuevo-lote')" style="flex:1">Cancelar</button>
+      <button class="btn btn-primary btn-block" onclick="guardarLote()" style="flex:2">Guardar lote</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script>
+let sb=null, lotes_cache=[], productos_cache=[], ordenes_cache=[], filtro_tipo='', pagina_anterior=null;
+
+function getConfig(){ try{return JSON.parse(localStorage.getItem('agro_cfg')||'null');}catch(e){return null;} }
+function saveConfig(){
+  const url=document.getElementById('cfg-url').value.trim();
+  const key=document.getElementById('cfg-key').value.trim();
+  if(!url||!key){showCfgErr('Completá los dos campos');return;}
+  localStorage.setItem('agro_cfg',JSON.stringify({url,key}));
+  initApp({url,key});
+}
+function showCfgErr(m){const e=document.getElementById('cfg-error');e.textContent=m;e.style.display='block';}
+
+async function initApp(cfg){
+  try{
+    sb=supabase.createClient(cfg.url,cfg.key);
+    const {error}=await sb.from('lotes').select('id').limit(1);
+    if(error){showCfgErr('Error: '+error.message);return;}
+    document.getElementById('config-screen').style.display='none';
+    document.getElementById('app').style.display='block';
+    setSyncStatus('online');
+    cargarTodo();
+  }catch(e){showCfgErr('No se pudo conectar. Verificá los datos.');}
+}
+
+function setSyncStatus(s){
+  const d=document.getElementById('sync-dot');
+  d.className='sync-dot';
+  if(s==='offline')d.classList.add('offline');
+  if(s==='syncing')d.classList.add('syncing');
+}
+
+async function cargarTodo(){
+  setSyncStatus('syncing');
+  await Promise.all([cargarLotes(),cargarProductos(),cargarOrdenes()]);
+  setSyncStatus('online');
+  cargarStats();
+  renderInicio();
+}
+
+async function cargarLotes(){
+  const{data}=await sb.from('lotes').select('*').order('campo');
+  lotes_cache=data||[];
+  poblarSelectLotes();
+  renderLotes();
+}
+async function cargarProductos(){
+  const{data}=await sb.from('productos').select('*').order('nombre');
+  productos_cache=data||[];
+}
+async function cargarOrdenes(){
+  const{data}=await sb.from('ordenes_trabajo').select('*,lotes(nombre,campo),insumos_orden(cantidad,precio_unitario,productos(nombre))').order('fecha',{ascending:false});
+  ordenes_cache=data||[];
+  renderOrdenes();
+}
+
+function cargarStats(){
+  document.getElementById('stat-lotes').textContent=lotes_cache.length;
+  const ha=lotes_cache.reduce((s,l)=>s+(l.hectareas||0),0);
+  document.getElementById('stat-ha').textContent=ha>=1000?(ha/1000).toFixed(1)+'k':ha;
+  const pend=ordenes_cache.filter(o=>o.estado==='pendiente').length;
+  const ej=ordenes_cache.filter(o=>o.estado==='ejecutada').length;
+  document.getElementById('stat-pend').textContent=pend;
+  document.getElementById('stat-ej').textContent=ej;
+}
+
+function laborIcon(tipo){
+  const m={pulverizacion:'💦',siembra:'🌱',cosecha:'🌾',fertilizacion:'🧪',labranza:'🚜',otra:'⚙️'};
+  return m[tipo]||'📋';
+}
+
+function fmtFecha(f){
+  if(!f)return '—';
+  const d=new Date(f+'T12:00:00');
+  return d.toLocaleDateString('es-AR',{day:'numeric',month:'short'});
+}
+
+function calcCosto(o){
+  return (o.insumos_orden||[]).reduce((s,i)=>s+(i.cantidad||0)*(i.precio_unitario||0),0);
+}
+
+function renderInicio(){
+  const el=document.getElementById('inicio-ordenes');
+  const recientes=ordenes_cache.slice(0,6);
+  if(!recientes.length){el.innerHTML='<div class="empty-state"><div class="empty-icon">📋</div><div class="empty-text">Sin órdenes aún. Creá la primera.</div></div>';return;}
+  el.innerHTML=recientes.map(o=>`
+    <div class="orden-row" onclick="showDetalle('${o.id}')">
+      <div class="orden-icon">${laborIcon(o.tipo_labor)}</div>
+      <div class="orden-info">
+        <div class="orden-title">${o.lotes?.campo||''} — ${o.lotes?.nombre||''}</div>
+        <div class="orden-meta">${fmtFecha(o.fecha)} · ${o.operario||'Sin operario'}</div>
+      </div>
+      <div class="orden-right">
+        <span class="badge badge-${o.estado}">${o.estado}</span>
+        <span style="font-size:12px;color:var(--text3)">${fmtFecha(o.fecha)}</span>
+      </div>
+    </div>`).join('');
+}
+
+function renderLotes(){
+  const el=document.getElementById('lotes-lista');
+  if(!lotes_cache.length){el.innerHTML='<div class="empty-state"><div class="empty-icon">🗺️</div><div class="empty-text">Sin lotes. Agregá el primero.</div></div>';return;}
+  el.innerHTML=lotes_cache.map(l=>`
+    <div class="lote-card">
+      <div class="lote-card-top">
+        <div><div class="lote-name">${l.campo} — ${l.nombre}</div><div class="lote-campo">${l.campana||''}</div></div>
+        <span class="badge badge-${(l.cultivo||'').toLowerCase()}">${l.cultivo||'—'}</span>
+      </div>
+      <div class="lote-meta"><span>🌾 ${l.hectareas||0} ha</span></div>
+    </div>`).join('');
+}
+
+function renderOrdenes(){
+  const el=document.getElementById('ordenes-lista');
+  const filtradas=filtro_tipo?ordenes_cache.filter(o=>o.tipo_labor===filtro_tipo):ordenes_cache;
+  if(!filtradas.length){el.innerHTML='<div class="empty-state"><div class="empty-icon">📋</div><div class="empty-text">Sin órdenes para este filtro.</div></div>';return;}
+  el.innerHTML=filtradas.map(o=>`
+    <div class="orden-row" onclick="showDetalle('${o.id}')">
+      <div class="orden-icon">${laborIcon(o.tipo_labor)}</div>
+      <div class="orden-info">
+        <div class="orden-title">${o.lotes?.campo||''} — ${o.lotes?.nombre||''}</div>
+        <div class="orden-meta"><span class="badge badge-${o.tipo_labor}" style="font-size:10px">${o.tipo_labor}</span> · ${fmtFecha(o.fecha)}</div>
+      </div>
+      <div class="orden-right">
+        <span class="badge badge-${o.estado}">${o.estado}</span>
+        ${calcCosto(o)>0?`<span style="font-size:12px;color:var(--text3)">$${calcCosto(o).toLocaleString('es-AR')}</span>`:''}
+      </div>
+    </div>`).join('');
+}
+
+function renderCostos(){
+  const el=document.getElementById('costos-lista');
+  const mapa={};
+  ordenes_cache.forEach(o=>{
+    const k=o.lote_id;
+    if(!mapa[k])mapa[k]={lote:o.lotes,total:0,ordenes:0};
+    mapa[k].total+=calcCosto(o);
+    mapa[k].ordenes++;
+  });
+  const filas=Object.values(mapa).filter(f=>f.lote);
+  if(!filas.length){el.innerHTML='<div class="empty-state"><div class="empty-icon">💰</div><div class="empty-text">Sin datos de costos aún.</div></div>';return;}
+  el.innerHTML=filas.map(f=>`
+    <div class="card" style="margin-bottom:10px">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px">
+        <div>
+          <div style="font-size:14px;font-weight:600">${f.lote.campo} — ${f.lote.nombre}</div>
+          <div style="font-size:12px;color:var(--text3)">${f.ordenes} labores registradas</div>
+        </div>
+        <div style="text-align:right">
+          <div style="font-size:18px;font-weight:600">$${f.total.toLocaleString('es-AR')}</div>
+          ${f.lote.hectareas?`<div style="font-size:12px;color:var(--text3)">$${Math.round(f.total/f.lote.hectareas).toLocaleString('es-AR')}/ha</div>`:''}
+        </div>
+      </div>
+    </div>`).join('');
+}
+
+function showDetalle(id){
+  const o=ordenes_cache.find(x=>x.id===id);
+  if(!o)return;
+  const costo=calcCosto(o);
+  const insumos=o.insumos_orden||[];
+  document.getElementById('detalle-contenido').innerHTML=`
+    <div class="card">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
+        <span style="font-size:32px">${laborIcon(o.tipo_labor)}</span>
+        <div>
+          <div style="font-size:16px;font-weight:600;text-transform:capitalize">${o.tipo_labor}</div>
+          <span class="badge badge-${o.estado}">${o.estado}</span>
+        </div>
+      </div>
+      <div class="field-row"><span class="field-label">Lote</span><span class="field-value">${o.lotes?.campo||''} — ${o.lotes?.nombre||''}</span></div>
+      <div class="field-row"><span class="field-label">Fecha</span><span class="field-value">${fmtFecha(o.fecha)}</span></div>
+      <div class="field-row"><span class="field-label">Operario</span><span class="field-value">${o.operario||'—'}</span></div>
+      <div class="field-row"><span class="field-label">Equipo</span><span class="field-value">${o.equipo||'—'}</span></div>
+    </div>
+    ${insumos.length?`
+    <div class="card">
+      <div class="card-title">Insumos aplicados</div>
+      ${insumos.map(i=>`
+        <div class="field-row">
+          <span class="field-label">${i.productos?.nombre||'Producto'}</span>
+          <span class="field-value">${i.cantidad||0} u · $${((i.cantidad||0)*(i.precio_unitario||0)).toLocaleString('es-AR')}</span>
+        </div>`).join('')}
+      <div class="divider"></div>
+      <div style="display:flex;justify-content:space-between;align-items:baseline">
+        <span style="font-size:13px;color:var(--text2)">Total insumos</span>
+        <span style="font-size:20px;font-weight:600">$${costo.toLocaleString('es-AR')}</span>
+      </div>
+    </div>`:''}
+    ${o.observaciones?`<div class="card"><div class="card-title">Observaciones</div><div style="font-size:13px;color:var(--text2);line-height:1.6">${o.observaciones}</div></div>`:''}
+    <div style="display:flex;gap:10px;margin-top:4px">
+      ${o.estado==='pendiente'?`<button class="btn btn-primary btn-block" onclick="marcarEjecutada('${o.id}')">✓ Marcar ejecutada</button>`:''}
+      <button class="btn btn-block" style="color:#A32D2D;border-color:#A32D2D" onclick="eliminarOrden('${o.id}')">Eliminar</button>
+    </div>`;
+  pagina_anterior='ordenes';
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.getElementById('page-detalle').classList.add('active');
+  document.getElementById('btn-back').classList.add('visible');
+  document.getElementById('header-title').textContent='Detalle';
+  document.getElementById('fab').style.display='none';
+}
+
+async function marcarEjecutada(id){
+  setSyncStatus('syncing');
+  await sb.from('ordenes_trabajo').update({estado:'ejecutada'}).eq('id',id);
+  toast('Marcada como ejecutada ✓');
+  setSyncStatus('online');
+  await cargarOrdenes();
+  cargarStats();
+  renderInicio();
+  showDetalle(id);
+}
+
+async function eliminarOrden(id){
+  if(!confirm('¿Eliminar esta orden?'))return;
+  setSyncStatus('syncing');
+  await sb.from('insumos_orden').delete().eq('orden_id',id);
+  await sb.from('ordenes_trabajo').delete().eq('id',id);
+  toast('Orden eliminada');
+  setSyncStatus('online');
+  await cargarOrdenes();
+  cargarStats();
+  renderInicio();
+  goBack();
+}
+
+function showPage(id,el){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tab-item').forEach(t=>t.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  if(el)el.classList.add('active');
+  document.getElementById('btn-back').classList.remove('visible');
+  document.getElementById('fab').style.display='flex';
+  const titulos={inicio:'🌾 AgroGestión',lotes:'Mis lotes',ordenes:'Órdenes',costos:'Costos'};
+  document.getElementById('header-title').textContent=titulos[id]||id;
+  if(id==='costos')renderCostos();
+}
+
+function goBack(){
+  showPage(pagina_anterior||'inicio', document.getElementById('tab-'+(pagina_anterior||'inicio')));
+  pagina_anterior=null;
+}
+
+function filtrarOrdenes(tipo,el){
+  filtro_tipo=tipo;
+  document.querySelectorAll('.filter-pill').forEach(p=>p.classList.remove('active'));
+  el.classList.add('active');
+  renderOrdenes();
+}
+
+function poblarSelectLotes(){
+  const s=document.getElementById('orden-lote');
+  s.innerHTML=lotes_cache.map(l=>`<option value="${l.id}">${l.campo} — ${l.nombre}</option>`).join('');
+}
+
+function openSheet(id){
+  if(id==='nueva-orden'){
+    document.getElementById('orden-fecha').value=new Date().toISOString().slice(0,10);
+    document.getElementById('orden-operario').value='';
+    document.getElementById('orden-obs').value='';
+    document.getElementById('insumos-lista').innerHTML='';
+    document.getElementById('orden-tipo').value='pulverizacion';
+    document.querySelectorAll('.labor-btn').forEach((b,i)=>b.classList.toggle('selected',i===0));
+  }
+  document.getElementById('sheet-'+id).classList.add('open');
+}
+function closeSheet(id){document.getElementById('sheet-'+id).classList.remove('open');}
+document.querySelectorAll('.sheet-overlay').forEach(m=>m.addEventListener('click',e=>{if(e.target===m)m.classList.remove('open');}));
+
+function selLabor(el,tipo){
+  el.closest('.labor-grid').querySelectorAll('.labor-btn').forEach(b=>b.classList.remove('selected'));
+  el.classList.add('selected');
+  document.getElementById('orden-tipo').value=tipo;
+}
+
+function agregarInsumo(){
+  const lista=document.getElementById('insumos-lista');
+  const idx=lista.children.length;
+  const opts=productos_cache.map(p=>`<option value="${p.id}" data-precio="${p.precio_unitario}">${p.nombre}</option>`).join('');
+  const div=document.createElement('div');
+  div.className='insumo-item';
+  div.innerHTML=`
+    <div class="insumo-header">
+      <select class="form-input" style="flex:1;font-size:13px" onchange="setPrecioInsumo(this,${idx})">${opts||'<option>Sin productos</option>'}</select>
+      <button class="remove-btn" onclick="this.closest('.insumo-item').remove()">✕</button>
+    </div>
+    <div class="insumo-row-fields">
+      <input type="number" class="form-input insumo-cant" placeholder="Cantidad total" inputmode="decimal" style="font-size:13px">
+      <input type="number" class="form-input insumo-precio" id="inp-precio-${idx}" placeholder="$/u" inputmode="decimal" style="font-size:13px">
+    </div>`;
+  lista.appendChild(div);
+  if(productos_cache.length)setPrecioInsumo(div.querySelector('select'),idx);
+}
+
+function setPrecioInsumo(sel,idx){
+  const opt=sel.options[sel.selectedIndex];
+  const el=document.getElementById('inp-precio-'+idx);
+  if(el)el.value=opt?.dataset?.precio||'';
+}
+
+async function guardarOrden(){
+  const lote_id=document.getElementById('orden-lote').value;
+  const tipo_labor=document.getElementById('orden-tipo').value;
+  const fecha=document.getElementById('orden-fecha').value;
+  const operario=document.getElementById('orden-operario').value;
+  const equipo=document.getElementById('orden-equipo').value;
+  const observaciones=document.getElementById('orden-obs').value;
+  if(!lote_id||!fecha){toast('Completá lote y fecha');return;}
+  setSyncStatus('syncing');
+  const{data:orden,error}=await sb.from('ordenes_trabajo').insert({lote_id,tipo_labor,fecha,operario,equipo,observaciones,estado:'pendiente'}).select().single();
+  if(error){toast('Error al guardar');setSyncStatus('online');return;}
+  const items=document.querySelectorAll('#insumos-lista .insumo-item');
+  if(items.length){
+    const ins=Array.from(items).map(it=>({
+      orden_id:orden.id,
+      producto_id:it.querySelector('select').value||null,
+      cantidad:parseFloat(it.querySelector('.insumo-cant').value)||0,
+      precio_unitario:parseFloat(it.querySelector('.insumo-precio').value)||0,
+    })).filter(i=>i.producto_id);
+    if(ins.length)await sb.from('insumos_orden').insert(ins);
+  }
+  closeSheet('nueva-orden');
+  toast('Orden guardada ✓');
+  setSyncStatus('online');
+  await cargarOrdenes();
+  cargarStats();
+  renderInicio();
+}
+
+async function guardarLote(){
+  const campo=document.getElementById('lote-campo').value.trim();
+  const nombre=document.getElementById('lote-nombre').value.trim();
+  const hectareas=parseFloat(document.getElementById('lote-ha').value)||0;
+  const cultivo=document.getElementById('lote-cultivo').value;
+  const campana=document.getElementById('lote-campana').value;
+  if(!campo||!nombre){toast('Completá campo y nombre');return;}
+  setSyncStatus('syncing');
+  const{error}=await sb.from('lotes').insert({campo,nombre,hectareas,cultivo,campana});
+  if(error){toast('Error al guardar');setSyncStatus('online');return;}
+  closeSheet('nuevo-lote');
+  toast('Lote guardado ✓');
+  setSyncStatus('online');
+  await cargarLotes();
+  cargarStats();
+}
+
+function toast(msg){
+  const el=document.getElementById('toast');
+  el.textContent=msg;
+  el.classList.add('show');
+  setTimeout(()=>el.classList.remove('show'),2800);
+}
+
+window.addEventListener('DOMContentLoaded',()=>{
+  const cfg=getConfig();
+  if(cfg){initApp(cfg);}
+  else{document.getElementById('config-screen').style.display='block';}
+});
+</script>
